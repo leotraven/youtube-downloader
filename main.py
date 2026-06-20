@@ -1,13 +1,30 @@
-import os
+from pathlib import Path
+
 from yt_dlp import YoutubeDL
+
+
+DEFAULT_DOWNLOAD_DIR = Path(__file__).resolve().parent / "downloads"
+
+
+def _ensure_output_dir(output_path):
+    output_dir = Path(output_path).expanduser().resolve()
+    output_dir.mkdir(parents=True, exist_ok=True)
+    return output_dir
+
+
+def _final_path(ydl, info, final_ext=None):
+    downloaded_path = Path(ydl.prepare_filename(info)).resolve()
+    if final_ext:
+        return downloaded_path.with_suffix(f".{final_ext}")
+    return downloaded_path
+
 
 def download_youtube_mp3(url, output_path="downloads"):
     """
     Downloads the audio from a YouTube video as an MP3 file using yt-dlp.
     """
     try:
-        if not os.path.exists(output_path):
-            os.makedirs(output_path)
+        output_dir = _ensure_output_dir(output_path)
 
         ydl_opts = {
             "format": "bestaudio/best",
@@ -18,46 +35,53 @@ def download_youtube_mp3(url, output_path="downloads"):
                     "preferredquality": "192",
                 }
             ],
-            "outtmpl": f"{output_path}/%(title)s.%(ext)s",
+            "outtmpl": str(output_dir / "%(title)s.%(ext)s"),
+            "noplaylist": True,
         }
 
         with YoutubeDL(ydl_opts) as ydl:
-            ydl.download([url])
+            info = ydl.extract_info(url, download=True)
+            final_path = _final_path(ydl, info, final_ext="mp3")
 
-        print("MP3 download complete.")
+        print(f"MP3 download complete: {final_path}")
     except Exception as e:
         print(f"An error occurred: {e}")
+
 
 def download_youtube_mp4(url, output_path="downloads"):
     """
     Downloads the video from a YouTube link as an MP4 file using yt-dlp.
     """
     try:
-        if not os.path.exists(output_path):
-            os.makedirs(output_path)
+        output_dir = _ensure_output_dir(output_path)
 
         ydl_opts = {
-            "format": "bestvideo[ext=mp4]+bestaudio[ext=m4a]/mp4",
-            "outtmpl": f"{output_path}/%(title)s.%(ext)s",
+            "format": "bestvideo+bestaudio/best",
+            "format_sort": ["res", "fps", "hdr:12", "vcodec:h264", "acodec:m4a"],
+            "outtmpl": str(output_dir / "%(title)s.%(ext)s"),
             "merge_output_format": "mp4",
+            "remux_video": "mp4",
+            "noplaylist": True,
         }
 
         with YoutubeDL(ydl_opts) as ydl:
-            ydl.download([url])
+            info = ydl.extract_info(url, download=True)
+            final_path = _final_path(ydl, info, final_ext="mp4")
 
-        print("MP4 download complete.")
+        print(f"MP4 download complete: {final_path}")
     except Exception as e:
         print(f"An error occurred: {e}")
 
 # General usage
 if __name__ == "__main__":
     print("Welcome to the YouTube Downloader!")
+    print(f"Downloads folder: {DEFAULT_DOWNLOAD_DIR}")
     filetype = input("Type 'mp3' to download audio or 'mp4' to download video: ").strip().lower()
     if filetype not in ("mp3", "mp4"):
         print("Invalid option. Please type 'mp3' or 'mp4'.")
     else:
         video_url = input("Enter the YouTube video URL: ").strip()
         if filetype == "mp3":
-            download_youtube_mp3(video_url)
+            download_youtube_mp3(video_url, DEFAULT_DOWNLOAD_DIR)
         else:
-            download_youtube_mp4(video_url)
+            download_youtube_mp4(video_url, DEFAULT_DOWNLOAD_DIR)
