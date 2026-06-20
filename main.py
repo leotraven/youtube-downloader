@@ -19,6 +19,54 @@ def _final_path(ydl, info, final_ext=None):
     return downloaded_path
 
 
+def _pick_resolution(url):
+    """Show resolution menu. Returns (format_id, label) or (None,None) for auto."""
+    with YoutubeDL({"quiet": True, "noplaylist": True}) as ydl:
+        info = ydl.extract_info(url, download=False)
+
+    heights = {}
+    for f in info.get("formats", []):
+        h = f.get("height")
+        if not h or not f.get("vcodec") or f["vcodec"] == "none":
+            continue
+        if h not in heights:
+            heights[h] = f
+        else:
+            curr = heights[h]
+            cur_size = curr.get("filesize") or curr.get("filesize_approx") or 0
+            new_size = f.get("filesize") or f.get("filesize_approx") or 0
+            if new_size > cur_size:
+                heights[h] = f
+
+    sorted_heights = sorted(heights, reverse=True)
+    if not sorted_heights:
+        return None, None
+
+    print("\nAvailable resolutions:")
+    for i, h in enumerate(sorted_heights, 1):
+        f = heights[h]
+        size = f.get("filesize") or f.get("filesize_approx") or 0
+        size_str = f"{size/1024/1024:.0f}MB" if size else "?"
+        fps = f.get("fps") or 0
+        fps_str = f" @{fps}fps" if fps > 30 else ""
+        print(f"  {i}. {h}p{fps_str} - {size_str}")
+
+    auto_idx = len(sorted_heights) + 1
+    print(f"  {auto_idx}. Auto (highest available)")
+
+    choice = input(f"\nResolution (1-{auto_idx}, Enter=auto): ").strip()
+    if not choice:
+        return None, None
+    try:
+        idx = int(choice) - 1
+        if 0 <= idx < len(sorted_heights):
+            h = sorted_heights[idx]
+            return heights[h]["format_id"] + "+bestaudio/best", f"{h}p"
+    except ValueError:
+        pass
+    return None, None
+
+
 def download_youtube_mp3(url, output_path="downloads"):
     """
     Downloads the audio from a YouTube video as an MP3 file using yt-dlp.
@@ -50,7 +98,7 @@ def download_youtube_mp3(url, output_path="downloads"):
         print(f"An error occurred: {e}")
 
 
-def download_youtube_mp4(url, output_path="downloads"):
+def download_youtube_mp4(url, output_path="downloads", format_spec=None):
     """
     Downloads the video from a YouTube link as an MP4 file using yt-dlp.
     """
@@ -58,7 +106,7 @@ def download_youtube_mp4(url, output_path="downloads"):
         output_dir = _ensure_output_dir(output_path)
 
         ydl_opts = {
-            "format": "bestvideo+bestaudio/best",
+            "format": format_spec or "bestvideo+bestaudio/best",
             # res first, then vp9 (highest bitrate at same res), then fps, then hdr
             "format_sort": ["res", "vcodec:vp9", "fps", "hdr:12"],
             "outtmpl": str(output_dir / "%(title)s.%(ext)s"),
@@ -92,4 +140,7 @@ if __name__ == "__main__":
         if filetype == "mp3":
             download_youtube_mp3(video_url, DEFAULT_DOWNLOAD_DIR)
         else:
-            download_youtube_mp4(video_url, DEFAULT_DOWNLOAD_DIR)
+            fmt, label = _pick_resolution(video_url)
+            if label:
+                print(f"Downloading {label}...")
+            download_youtube_mp4(video_url, DEFAULT_DOWNLOAD_DIR, format_spec=fmt)
