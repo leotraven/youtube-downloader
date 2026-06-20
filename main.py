@@ -59,7 +59,8 @@ def download_youtube_mp4(url, output_path="downloads"):
 
         ydl_opts = {
             "format": "bestvideo+bestaudio/best",
-            "format_sort": ["res", "fps", "hdr:12"],
+            # res first, then vp9 (highest bitrate at same res), then fps, then hdr
+            "format_sort": ["res", "vcodec:vp9", "fps", "hdr:12"],
             "outtmpl": str(output_dir / "%(title)s.%(ext)s"),
             "merge_output_format": "mp4",
             "remux_video": "mp4",
