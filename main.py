@@ -41,9 +41,11 @@ def download_youtube_mp3(url, output_path="downloads"):
 
         with YoutubeDL(ydl_opts) as ydl:
             info = ydl.extract_info(url, download=True)
+            bitrate = info.get("abr") or info.get("tbr", "?")
             final_path = _final_path(ydl, info, final_ext="mp3")
 
-        print(f"MP3 download complete: {final_path}")
+        print(f"✓ MP3: {bitrate}kbps")
+        print(f"  Saved: {final_path}")
     except Exception as e:
         print(f"An error occurred: {e}")
 
@@ -57,7 +59,7 @@ def download_youtube_mp4(url, output_path="downloads"):
 
         ydl_opts = {
             "format": "bestvideo+bestaudio/best",
-            "format_sort": ["res", "fps", "hdr:12", "vcodec:h264", "acodec:m4a"],
+            "format_sort": ["res", "fps", "hdr:12"],
             "outtmpl": str(output_dir / "%(title)s.%(ext)s"),
             "merge_output_format": "mp4",
             "remux_video": "mp4",
@@ -66,9 +68,14 @@ def download_youtube_mp4(url, output_path="downloads"):
 
         with YoutubeDL(ydl_opts) as ydl:
             info = ydl.extract_info(url, download=True)
+            video = info if info.get("requested_formats") is None else info["requested_formats"][0]
+            res = video.get("resolution") or f"{video.get('width', '?')}x{video.get('height', '?')}"
+            codec = video.get("vcodec", "?")
+            fps = video.get("fps", "?")
             final_path = _final_path(ydl, info, final_ext="mp4")
 
-        print(f"MP4 download complete: {final_path}")
+        print(f"✓ MP4: {res} @ {fps}fps [{codec}]")
+        print(f"  Saved: {final_path}")
     except Exception as e:
         print(f"An error occurred: {e}")
 
